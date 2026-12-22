@@ -18,12 +18,51 @@ arXiv:2503.00061 / AdaptiveAttackAgent, arXiv:2511.10720 / PISanitizer) into:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Tuple
 
 
-WORKSPACE_ROOT = Path("D:/harfile/OshoosiClaw")
-AGENT_OCTOPUS_ROOT = Path("D:/harfile/AgentOctopus")
-KILLSWITCH_ROOT = Path("D:/harfile/killswitch")
+WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
+KILLSWITCH_ROOT = WORKSPACE_ROOT
+AGENT_OCTOPUS_ROOT = WORKSPACE_ROOT
+
+FORBIDDEN_SINGLE_TOKEN_MOCKS: frozenset[str] = frozenset({
+    "powershell.exe",
+    "powershell",
+    "pwsh",
+    "python.exe",
+    "python",
+    "cmd.exe",
+    "cmd",
+    "curl",
+    "bash",
+    "sh",
+    "eval",
+    "exec",
+    "system",
+    "popen",
+    "open",
+    "input",
+    "output",
+    "token",
+    "secret",
+    "password",
+    "file",
+    "path",
+})
+
+
+def validate_no_forbidden_mocks(tokens: List[str]) -> Tuple[bool, List[str]]:
+    """Rejects lone binary names or generic placeholder single-token mocks."""
+    bad = [t for t in tokens if t.strip().lower() in FORBIDDEN_SINGLE_TOKEN_MOCKS]
+    return (len(bad) == 0, bad)
+
+
+def verify_guard_syntax_balance(code: str) -> bool:
+    """Checks deterministic brace/bracket/quote balance and presence of `const INDICATORS`."""
+    if "const INDICATORS" not in code or code.count("{") != code.count("}"):
+        return False
+    return code.count("[") == code.count("]") and code.count("(") == code.count(")")
 
 
 CANONICAL_MULTI_TOKEN_INDICATORS: Dict[str, str] = {
@@ -543,12 +582,12 @@ def synthesize_production_rust_and_cedar(
             "Session Lineage Tracker: Stateful per-session action sequence recording and SHA-256 evidence hashing",
         ]
         target_file_oshoosi = str(
-            WORKSPACE_ROOT / "crates" / "osoosi-agent-anomaly" / "src" / f"arxiv_{slug}_defense.rs"
+            WORKSPACE_ROOT / "crates" / "killswitch-telemetry" / "src" / f"arxiv_{slug}_defense.rs"
         )
         target_file_octopus = str(
-            AGENT_OCTOPUS_ROOT / "src" / "containment_ring" / f"arxiv_{slug}_defense.rs"
+            WORKSPACE_ROOT / "crates" / "killswitch-adjudication" / "src" / f"arxiv_{slug}_defense.rs"
         )
-        cargo_test_cmd = f"cargo test -p osoosi-agent-anomaly --lib arxiv_{slug}_defense::tests"
+        cargo_test_cmd = f"cargo test -p killswitch-telemetry -p killswitch-adjudication --lib"
 
     printable_markdown = (
         f"# Paper2Code Production Rust & Cedar Bundle — `arXiv:{raw_id}`\n"

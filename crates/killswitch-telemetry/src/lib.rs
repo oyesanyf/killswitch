@@ -197,4 +197,35 @@ pub use tamper_and_process_killswitch::{
     PolymorphicChallenge, PolymorphicChallengePublic, ProcessTable, StoredPendingHitlAction,
     TamperCheckOutcome, TamperGuardStatusReport, KILLSWITCH_ACTIVE,
 };
+pub mod anti_leak_firewall;
+pub mod dream_rsi;
+pub mod experience_library;
+pub mod harness_budget;
+pub mod harness_selector;
+pub mod harness_surface;
+pub mod rl_stats;
+pub use anti_leak_firewall::{AntiLeakVerdict, KillSwitchAntiLeakFirewall};
+pub use dream_rsi::{
+    export_airlocked_art_jsonl, run_dream_rsi_matched_seed_comparison, AdaptiveProbeBandit,
+    ContainmentChainSkill, ContainmentChainSkillLibrary, ContainmentExperiencePlaybook,
+    DreamContainmentOptimizer, DreamRsiMatchedSeedBenchmarkReport, PlaybookLesson,
+    ReplayTrajectoryRecord,
+};
+pub use experience_library::{
+    ExperienceEntry, ModeDomainExperienceLibrary, DEFAULT_EXPERIENCE_LIB_REL,
+};
+pub use harness_budget::{
+    BudgetExhaustedReason, BudgetReservationGuard, BudgetSnapshot, HarnessBudgetLedger,
+    HarnessBudgetSpec, TaskStatus,
+};
+pub use harness_selector::{BlindCandidateSelector, SurgicalMinimalityTieBreaker};
+pub use harness_surface::{
+    agent_sandbox_harness_surface, killswitch_defense_surface, ArtifactTreeValidator,
+    SurfaceValidationReport,
+};
+pub use rl_stats::{
+    dr_grpo_centered_advantages, group_has_positive_spread, student_t_critical_95, BetaPosterior,
+    DapoConfig, DirichletPrior, EmpiricalBayesEstimate, PairedDifferenceCi95,
+    ANTI_REWARD_HACKING_FLOOR,
+};
 pub use watchdog::{HardwareWatchdog, MemoryPressureLevel, WatchdogConfig};

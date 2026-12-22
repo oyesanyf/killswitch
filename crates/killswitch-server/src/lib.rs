@@ -12,6 +12,7 @@ pub mod auth;
 pub mod cage_substrate;
 pub mod error;
 pub mod handlers;
+pub mod harness_handlers;
 pub mod journal;
 pub mod middleware;
 pub mod orchestrator_bridge;

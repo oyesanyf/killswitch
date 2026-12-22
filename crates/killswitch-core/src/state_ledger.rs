@@ -28,6 +28,8 @@ pub struct StateLedgerSnapshot {
     pub prev_hash: String,
     pub current_hash: String,
     pub committed_at: DateTime<Utc>,
+    #[serde(default)]
+    pub merkle_root_hex: Option<String>,
 }
 
 impl StateLedgerSnapshot {
@@ -44,6 +46,7 @@ impl StateLedgerSnapshot {
             prev_hash: GENESIS_HASH.to_string(),
             current_hash: String::new(),
             committed_at: Utc::now(),
+            merkle_root_hex: None,
         };
         snapshot.current_hash = snapshot.calculate_hash();
         snapshot
@@ -292,6 +295,13 @@ impl StateLedger {
     /// Updates intermediate health probe telemetry in the snapshot without adding an action entry.
     pub fn update_health_probe_status(&mut self, status: KillChainStatus) -> Result<()> {
         self.snapshot.status = status;
+        self.snapshot.current_hash = self.snapshot.calculate_hash();
+        self.commit_to_disk()
+    }
+
+    /// Anchors an RFC 6962 Merkle audit tree root hex digest onto the active snapshot and commits atomically.
+    pub fn anchor_merkle_root(&mut self, merkle_root_hex: impl Into<String>) -> Result<()> {
+        self.snapshot.merkle_root_hex = Some(merkle_root_hex.into());
         self.snapshot.current_hash = self.snapshot.calculate_hash();
         self.commit_to_disk()
     }

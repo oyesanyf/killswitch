@@ -1,0 +1,13 @@
+{
+  "name": "killswitch-codex-marketplace",
+  "owner": {
+    "name": "KillSwitch Security Team"
+  },
+  "plugins": [
+    {
+      "name": "killswitch-core",
+      "source": "./plugins/killswitch-core",
+      "description": "KillSwitch EDR triage, OS sandbox isolation, Harness2 synthesis, epistemic verification, kernel patching, and Dream-RSI skills."
+    }
+  ]
+}

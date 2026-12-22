@@ -12,6 +12,7 @@ pub mod job_sandbox;
 pub use job_sandbox as sandbox;
 pub mod killchain;
 pub mod landlock;
+pub mod merkle;
 pub mod peer_pid;
 pub mod pf;
 pub mod service;
@@ -37,6 +38,7 @@ pub use peer_pid::resolve_loopback_peer_pid;
 
 pub use agent_registry::{AgentLineageClass, SubtreeResolution, TrackedAgentRoot};
 pub use auth::{FrozenPidsProvider, OperatorAuthManager};
+pub use ed25519_dalek::{SigningKey, VerifyingKey};
 pub use fprime::{FPrimeDispatchResult, FPrimeOpcode, FPrimeSupervisor, FPrimeTopologyStatus};
 pub use freeze::NativeProcessFreezer;
 #[cfg(target_os = "windows")]
@@ -62,6 +64,11 @@ pub use landlock::{
     read_and_parse_proc_net_raw6, read_and_parse_proc_net_tcp, read_and_parse_proc_net_tcp6,
     read_and_parse_proc_net_udp, read_and_parse_proc_net_udp6, remove_linux_nftables_quarantine,
     LandlockSandboxConfig, LinuxNetlinkIsolator, LinuxSocketEntry, TcpState,
+};
+pub use merkle::{
+    compute_merkle_root, hash_interior, hash_leaf, ConsistencyProof, ContainmentAuditLeaf,
+    ContainmentLeafStatus, InclusionProof, MerkleAuditLog, ProofStep, SignedTreeHead,
+    TrajectoryAuditLeaf,
 };
 pub use pf::{
     generate_macos_seatbelt_profile, generate_quarantine_rules, get_active_darwin_sockets,

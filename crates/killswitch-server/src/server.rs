@@ -193,6 +193,26 @@ pub struct ServerState {
     pub replay_cache: Arc<NonceReplayCache>,
     pub journal: Arc<QuarantineJournal>,
     pub control_token: Arc<String>,
+
+    // --- Recursive Harness², Experience Library, Dream-RSI & RFC 6962 Merkle Trail ---
+    pub harness_engine: Arc<killswitch_orchestrator::RecursiveHarnessEngine>,
+    pub experience_libraries: Arc<
+        RwLock<
+            std::collections::BTreeMap<
+                (
+                    killswitch_types::harness::HarnessMode,
+                    killswitch_types::harness::SecurityDomain,
+                ),
+                killswitch_telemetry::experience_library::ModeDomainExperienceLibrary,
+            >,
+        >,
+    >,
+    pub dream_optimizer: Arc<RwLock<killswitch_telemetry::dream_rsi::DreamContainmentOptimizer>>,
+    pub merkle_audit_log: Arc<RwLock<killswitch_core::merkle::MerkleAuditLog>>,
+    pub accuracy_gate_latest:
+        Arc<RwLock<Option<killswitch_adjudication::epistemic_gate::AccuracyGateSummary>>>,
+    pub harness_runs: Arc<RwLock<Vec<killswitch_types::harness::HarnessRunSummary>>>,
+    pub experience_storage_dir: std::path::PathBuf,
 }
 
 pub type AppState = ServerState;
@@ -250,10 +270,39 @@ impl ServerState {
         }
         let replay_cache = Arc::new(NonceReplayCache::new(Duration::from_secs(300)));
 
-        // 7. Initialize QuarantineJournal
+        // 7. Initialize QuarantineJournal & airgapped Experience Library dir
         let state_dir = std::env::var("KILLSWITCH_STATE_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|_| std::env::temp_dir().join("killswitch_state"));
+        let experience_storage_dir = state_dir.join("experience_lib");
+        let _ = killswitch_telemetry::experience_library::ModeDomainExperienceLibrary::validate_airgapped_base_dir(
+            &experience_storage_dir,
+        );
+
+        let mut initial_experience_libs = std::collections::BTreeMap::new();
+        for mode in [
+            killswitch_types::harness::HarnessMode::ParallelAgg,
+            killswitch_types::harness::HarnessMode::SequentialSeq,
+        ] {
+            for domain in [
+                killswitch_types::harness::SecurityDomain::YaraEdrRules,
+                killswitch_types::harness::SecurityDomain::CedarContainmentPolicies,
+                killswitch_types::harness::SecurityDomain::AgentSonarHeuristics,
+                killswitch_types::harness::SecurityDomain::RustGuardSnippets,
+                killswitch_types::harness::SecurityDomain::OfflineAgentEvalConfig,
+            ] {
+                if let Ok(lib) = killswitch_telemetry::experience_library::ModeDomainExperienceLibrary::load_verified(
+                    &experience_storage_dir,
+                    mode,
+                    domain,
+                ) {
+                    if !lib.entries.is_empty() {
+                        initial_experience_libs.insert((mode, domain), lib);
+                    }
+                }
+            }
+        }
+
         let journal = Arc::new(QuarantineJournal::new(
             state_dir,
             Arc::clone(&signing_key),
@@ -325,6 +374,19 @@ impl ServerState {
             replay_cache,
             journal,
             control_token,
+            harness_engine: Arc::new(killswitch_orchestrator::RecursiveHarnessEngine::new()),
+            experience_libraries: Arc::new(RwLock::new(initial_experience_libs)),
+            dream_optimizer: Arc::new(RwLock::new(
+                killswitch_telemetry::dream_rsi::DreamContainmentOptimizer::new(vec![
+                    "ast".into(),
+                    "arxiv".into(),
+                    "ollama".into(),
+                ]),
+            )),
+            merkle_audit_log: Arc::new(RwLock::new(killswitch_core::merkle::MerkleAuditLog::new())),
+            accuracy_gate_latest: Arc::new(RwLock::new(None)),
+            harness_runs: Arc::new(RwLock::new(Vec::new())),
+            experience_storage_dir,
         }
     }
 
@@ -687,6 +749,18 @@ impl KillSwitchServer {
 
         sentinel_handle.abort();
         patcher_handle.abort();
+
+        // Flush verified Harness² experience partitions atomically on shutdown
+        let libs_snapshot: Vec<_> = {
+            let guard = self.state.experience_libraries.read().await;
+            guard.values().cloned().collect()
+        };
+        for lib in libs_snapshot {
+            let _ = killswitch_orchestrator::save_harness_experience_atomic(
+                &lib,
+                &self.state.experience_storage_dir,
+            );
+        }
 
         let _ = std::fs::remove_file("active_port.txt");
         if let Ok(exe) = std::env::current_exe() {

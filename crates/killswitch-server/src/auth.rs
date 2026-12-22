@@ -165,6 +165,19 @@ pub fn verify_control_plane_auth(
         )));
     }
 
+    // 2b. Enforce single-use control-plane nonce replay rejection when supplied
+    if let Some(nonce) = headers
+        .get("x-killswitch-nonce")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        state
+            .replay_cache
+            .check_and_record(nonce)
+            .map_err(ServerError::ReplayDetected)?;
+    }
+
     // 3. Resolve peer socket PID and detect spoofing
     let bound_port = state
         .active_bound_port

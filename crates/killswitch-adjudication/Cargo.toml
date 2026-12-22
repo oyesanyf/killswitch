@@ -11,6 +11,7 @@ description = "Zero-false-positive multi-layer adjudication engine: REA, Multi-V
 [dependencies]
 killswitch-types = { workspace = true }
 killswitch-core = { workspace = true }
+killswitch-conformal = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 serde = { workspace = true }

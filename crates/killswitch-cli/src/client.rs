@@ -1166,4 +1166,161 @@ impl KillSwitchClient {
         // Direct in-process fallback
         Ok(killswitch_telemetry::CageTraceVerifier::verify_trace_conformance(trace))
     }
+
+    // =========================================================================
+    // Harness², Epistemic Accuracy Gate, Merkle & Dream-RSI Client Methods
+    // =========================================================================
+
+    pub async fn run_harness(&self, req: &HarnessRunHttpRequest) -> Result<HarnessRunHttpResponse> {
+        let url = format!("{}/api/harness/run", self.base_url);
+        if let Ok(resp) = self.post_authenticated_json(&url, req, None).await {
+            if resp.status().is_success() {
+                if let Ok(body) = resp.json::<HarnessRunHttpResponse>().await {
+                    return Ok(body);
+                }
+            }
+        }
+        let mode = req
+            .mode
+            .unwrap_or(killswitch_types::harness::HarnessMode::ParallelAgg);
+        let domain = req
+            .domain
+            .unwrap_or(killswitch_types::harness::SecurityDomain::YaraEdrRules);
+        let k = req.k.unwrap_or(2).clamp(1, 8);
+        let dry_run = req.dry_run.unwrap_or(true);
+        let engine = killswitch_orchestrator::RecursiveHarnessEngine::new();
+        let mut merkle = killswitch_core::merkle::MerkleAuditLog::new();
+        let out = engine
+            .execute(
+                killswitch_orchestrator::RecursiveHarnessRequest {
+                    run_id: format!("cli-h2-{}", Utc::now().timestamp_millis()),
+                    task_id: req
+                        .task_id
+                        .clone()
+                        .unwrap_or_else(|| "ks-ebpf-0001".to_string()),
+                    mode,
+                    domain,
+                    k,
+                    base_tree: req.base_tree.clone().unwrap_or_default(),
+                    evidence_markdown: req.evidence_markdown.clone().unwrap_or_else(|| {
+                        "Detect eBPF container escape via BPF_PROG_TYPE opening /proc/1/ns"
+                            .to_string()
+                    }),
+                    ollama_endpoint: req.ollama_endpoint.clone(),
+                    n_trials: 3,
+                },
+                None,
+                Some(&mut merkle),
+                None,
+            )
+            .await
+            .map_err(|e| anyhow::anyhow!("Harness2 local execution failed: {e}"))?;
+        let merkle_root_hex = out.summary.merkle_root_hex.clone();
+        Ok(HarnessRunHttpResponse {
+            success: out.selection.ok,
+            dry_run,
+            summary: out.summary,
+            selection: out.selection,
+            budget: out.budget,
+            retrieved_experience_ids: out.retrieved_experience_ids,
+            merkle_root_hex,
+        })
+    }
+
+    pub async fn get_harness_status(&self) -> Result<HarnessStatusResponse> {
+        let url = format!("{}/api/harness/status", self.base_url);
+        if let Ok(resp) = self.client.get(&url).send().await {
+            if resp.status().is_success() {
+                if let Ok(body) = resp.json::<HarnessStatusResponse>().await {
+                    return Ok(body);
+                }
+            }
+        }
+        let merkle = killswitch_core::merkle::MerkleAuditLog::new();
+        Ok(HarnessStatusResponse {
+            total_runs: 0,
+            recent_runs: Vec::new(),
+            experience_partition_counts: std::collections::BTreeMap::new(),
+            merkle_tree_size: merkle.tree_size(),
+            merkle_root_hex: merkle.merkle_root_hex(),
+            dream_generation: 0,
+            dream_promoted_updates: 0,
+            dream_best_val_reward: 0.0,
+        })
+    }
+
+    pub async fn evaluate_accuracy(
+        &self,
+        req: &AccuracyEvaluateHttpRequest,
+    ) -> Result<AccuracyEvaluateHttpResponse> {
+        let url = format!("{}/api/accuracy/evaluate", self.base_url);
+        if let Ok(resp) = self.post_authenticated_json(&url, req, None).await {
+            if resp.status().is_success() {
+                if let Ok(body) = resp.json::<AccuracyEvaluateHttpResponse>().await {
+                    return Ok(body);
+                }
+            }
+        }
+        let suite_a_summary =
+            killswitch_adjudication::epistemic_gate::evaluate_suite_a_false_claims();
+        let harness = killswitch_adjudication::EdrBenchHarness::new();
+        let suite_b_verdict =
+            killswitch_adjudication::epistemic_gate::evaluate_suite_b_patched_regressions(&harness)
+                .map_err(|e| anyhow::anyhow!("Suite B local evaluation failed: {e}"))?;
+        let differential_oracle = req.command_line.as_ref().map(|cmd| {
+            let oracle = killswitch_adjudication::DifferentialSecurityParserOracle;
+            let tokens = req
+                .tokenized_args
+                .clone()
+                .unwrap_or_else(|| killswitch_telemetry::semantic_command::tokenize_command(cmd));
+            let norm = req.normalized_path.clone().or_else(|| {
+                req.raw_path
+                    .as_deref()
+                    .map(killswitch_telemetry::sensitive_paths::normalize_path_for_inspection)
+            });
+            killswitch_types::epistemic::CommandPathOraclePort::inspect_differential(
+                &oracle,
+                &killswitch_types::epistemic::CommandPathOracleInput {
+                    raw_command: cmd.clone(),
+                    tokenized_args: tokens,
+                    raw_path: req.raw_path.clone(),
+                    normalized_path: norm,
+                    binary_bytes: None,
+                },
+            )
+        });
+        Ok(AccuracyEvaluateHttpResponse {
+            success: suite_a_summary.dropped_count == 0 && suite_b_verdict.false_positives == 0,
+            suite_a_summary,
+            suite_b_verdict,
+            differential_oracle,
+        })
+    }
+
+    pub async fn run_dream_rsi_benchmark(
+        &self,
+        num_seeds: usize,
+        seed_offset: u64,
+    ) -> Result<killswitch_telemetry::dream_rsi::DreamRsiMatchedSeedBenchmarkReport> {
+        let url = format!("{}/api/rl/dream-rsi-benchmark", self.base_url);
+        let payload = serde_json::json!({
+            "num_seeds": num_seeds,
+            "seed_offset": seed_offset,
+        });
+        if let Ok(resp) = self.post_authenticated_json(&url, &payload, None).await {
+            if resp.status().is_success() {
+                if let Ok(body) = resp
+                    .json::<killswitch_telemetry::dream_rsi::DreamRsiMatchedSeedBenchmarkReport>()
+                    .await
+                {
+                    return Ok(body);
+                }
+            }
+        }
+        killswitch_telemetry::dream_rsi::run_dream_rsi_matched_seed_comparison(
+            num_seeds,
+            seed_offset,
+        )
+        .ok_or_else(|| anyhow::anyhow!("Dream-RSI matched-seed local benchmark failed"))
+    }
 }

@@ -1,0 +1,14 @@
+{
+  "name": "killswitch-skills",
+  "version": "1.0.0",
+  "owner": {
+    "name": "KillSwitch Security Team"
+  },
+  "plugins": [
+    {
+      "name": "killswitch-core",
+      "source": "./plugins/killswitch-core",
+      "description": "KillSwitch EDR triage, OS sandbox isolation, Harness2 recursive synthesis, Siquery read-only hunting, epistemic verification, and Dream-RSI skills."
+    }
+  ]
+}

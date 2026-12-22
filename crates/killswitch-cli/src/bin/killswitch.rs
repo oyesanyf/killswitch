@@ -79,6 +79,14 @@ struct Cli {
     #[arg(long = "cage-governance", alias = "cage")]
     cage_governance: bool,
 
+    /// Include Phase 10 (Harness², Epistemic Lattice, Dream-RSI & RFC 6962 Merkle) in --verify diagnostics
+    #[arg(long)]
+    epistemic: bool,
+
+    /// Execute all 10 verification phases (Phases 1-7 + CAGE + Ring-0 + Harness²/Epistemic) and exit 0
+    #[arg(long = "verify-all")]
+    verify_all: bool,
+
     /// Internal elevated helper flag for Windows Filtering Platform (WFP) kernel delegation
     #[arg(long, hide = true)]
     wfp_kernel_apply: Option<String>,
@@ -446,17 +454,26 @@ async fn main() -> Result<()> {
         }
     }
 
-    if cli.verify {
-        let count = if cli.cage_governance {
+    if cli.verify || cli.verify_all {
+        let cage = cli.cage_governance || cli.verify_all;
+        let epistemic = cli.epistemic || cli.verify_all;
+        let ring0 = cli.verify_all;
+        let label = if cli.verify_all {
+            "10-Phase (Full Suite)"
+        } else if epistemic && cage {
+            "9-Phase"
+        } else if epistemic {
+            "8-Phase (with Epistemic/Harness²)"
+        } else if cage {
             "8-Phase"
         } else {
             "7-Phase"
         };
         println!(
             "🛡️  [KILLSWITCH.EXE] Executing {} Subsystem Self-Diagnostics...",
-            count
+            label
         );
-        match SubsystemVerifier::run_with_governance(cli.cage_governance).await {
+        match SubsystemVerifier::run_with_flags(cage, epistemic, ring0).await {
             Ok(report) => {
                 report.print_summary();
                 println!("✅ [KILLSWITCH.EXE] All Subsystems Verified Successfully! Self-check passed (exit 0).");
