@@ -1,0 +1,12 @@
+{
+  "name": "killswitch-core",
+  "version": "1.0.0",
+  "description": "KillSwitch Agent Containment, Recursive Harness2 Synthesis, Epistemic Audit, Kernel Patcher, Siquery Hunting, and Dream-RSI Suite.",
+  "author": {
+    "name": "KillSwitch Security Team"
+  },
+  "license": "Apache-2.0",
+  "skills": "../../.agents/skills",
+  "rules": "./rules/AGENTS.md",
+  "mcpServers": "./.mcp.json"
+}

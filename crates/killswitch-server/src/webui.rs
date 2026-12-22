@@ -1669,6 +1669,49 @@ pub const WEBUI_HTML: &str = r#"<!DOCTYPE html>
         </table>
       </div>
     </section>
+
+    <!-- 12. Recursive Harness² Synthesis, Epistemic Accuracy Gate & RFC 6962 Merkle Audit -->
+    <section id="card-harness2" class="card" aria-labelledby="card-harness2-title">
+      <div class="card-header">
+        <div>
+          <h2 id="card-harness2-title" class="card-title">12. Recursive Harness&sup2; Synthesis, Epistemic Lattice &amp; RFC 6962 Merkle Trail</h2>
+          <p class="card-desc">
+            Plane 2/Plane 3 clean-room Propose&ndash;Probe&ndash;Compose synthesis (<code>agg</code> / <code>seq</code>) bounded by <code>R=4k/P=3k</code> ledger, 6-layer Anti-Leak Firewall, blind selection with abstention-to-base, Dream-RSI CEM matched-seed learning, lossless <code>EpistemicState</code> accuracy gating, and Ed25519-signed RFC 6962 Merkle audit proofs.
+          </p>
+        </div>
+        <span id="harness2-badge" class="badge ok">🧠 Harness&sup2; &amp; Merkle Ready</span>
+      </div>
+
+      <div id="harness2-toast" class="toast ok" role="status" aria-live="polite">
+        Harness&sup2; Engine &amp; RFC 6962 Merkle Audit Log ready. Run dry-run preview or full Suite A/B accuracy check.
+      </div>
+
+      <div class="kv-grid">
+        <div class="kv-box">
+          <div class="kv-label">Total Harness&sup2; Runs</div>
+          <div id="h2-kv-runs" class="kv-val">-</div>
+        </div>
+        <div class="kv-box">
+          <div class="kv-label">Dream-RSI Generation / Promoted</div>
+          <div id="h2-kv-dream" class="kv-val">-</div>
+        </div>
+        <div class="kv-box">
+          <div class="kv-label">Merkle Tree Size &amp; SHA-256 Root</div>
+          <div id="h2-kv-merkle" class="kv-val" style="font-family: monospace; font-size: 0.85rem;">-</div>
+        </div>
+        <div class="kv-box">
+          <div class="kv-label">Latest Selection / Epistemic State</div>
+          <div id="h2-kv-epistemic" class="kv-val">-</div>
+        </div>
+      </div>
+
+      <div class="btn-row" style="flex-wrap: wrap; gap: 0.5rem; margin-block: 0.6rem;">
+        <button type="button" id="btn-h2-refresh" class="primary">🔄 Refresh Harness&sup2; &amp; Merkle</button>
+        <button type="button" id="btn-h2-dryrun" class="ok">🧪 Preview Harness&sup2; Agg (Dry-Run)</button>
+        <button type="button" id="btn-h2-accuracy" class="primary">🔬 Run Suite A/B &amp; Differential Oracle (/api/accuracy/evaluate)</button>
+        <button type="button" id="btn-h2-dream" class="warn">📈 Run Dream-RSI 4-Baseline CI95</button>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -4290,6 +4333,111 @@ pub const WEBUI_HTML: &str = r#"<!DOCTYPE html>
     })();
 
     refreshAgentSonar(false);
+    (function wireHarness2Card() {
+      async function refreshHarness2() {
+        try {
+          const [st, mk] = await Promise.all([
+            fetch('/api/harness/status').then(r => r.json()),
+            fetch('/api/accuracy/merkle').then(r => r.json())
+          ]);
+          const elRuns = document.getElementById('h2-kv-runs');
+          if (elRuns) elRuns.textContent = String(st.total_runs ?? 0);
+          const elDream = document.getElementById('h2-kv-dream');
+          if (elDream) elDream.textContent = 'Gen ' + (st.dream_generation ?? 0) + ' / Promoted ' + (st.dream_promoted_updates ?? 0);
+          const elMk = document.getElementById('h2-kv-merkle');
+          if (elMk) elMk.textContent = 'Leaves: ' + (mk.tree_size ?? 0) + ' | ' + String(mk.sha256_merkle_root_hex || '').slice(0, 16) + '...';
+          const elEp = document.getElementById('h2-kv-epistemic');
+          if (elEp && Array.isArray(st.recent_runs) && st.recent_runs.length > 0) {
+            const last = st.recent_runs[st.recent_runs.length - 1];
+            elEp.textContent = last.epistemic_state + ' (abstained=' + last.abstained_to_base + ')';
+          }
+        } catch (_) {}
+      }
+
+      const btnRef = document.getElementById('btn-h2-refresh');
+      if (btnRef) btnRef.addEventListener('click', () => refreshHarness2());
+
+      const btnDry = document.getElementById('btn-h2-dryrun');
+      if (btnDry) {
+        btnDry.addEventListener('click', async () => {
+          btnDry.disabled = true;
+          try {
+            const token = getControlToken();
+            const res = await fetch('/api/harness/run', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token,
+                'X-KillSwitch-Token': token
+              },
+              body: JSON.stringify({ task_id: 'ks-ebpf-0001', mode: 'parallel_agg', domain: 'yara_edr_rules', k: 2, dry_run: true })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || res.statusText);
+            setCardStatus('harness2-toast', 'Harness2 dry-run: state=' + data.summary.epistemic_state + ' rollouts=' + data.budget.rollouts_used + '/' + data.budget.rollout_limit, 'ok');
+            await refreshHarness2();
+          } catch (e) {
+            setCardStatus('harness2-toast', 'Harness2 error: ' + e.message, 'danger');
+          } finally {
+            btnDry.disabled = false;
+          }
+        });
+      }
+
+      const btnAcc = document.getElementById('btn-h2-accuracy');
+      if (btnAcc) {
+        btnAcc.addEventListener('click', async () => {
+          btnAcc.disabled = true;
+          try {
+            const token = getControlToken();
+            const res = await fetch('/api/accuracy/evaluate', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token,
+                'X-KillSwitch-Token': token
+              },
+              body: JSON.stringify({ include_suites: true, command_line: 'cargo test --lib', tokenized_args: ['cargo', 'test', '--lib'] })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || res.statusText);
+            setCardStatus('harness2-toast', 'Suite A dropped=' + data.suite_a_summary.dropped_count + ' fp=' + data.suite_a_summary.confusion.fp + ' | Suite B fp=' + data.suite_b_verdict.false_positives, 'ok');
+          } catch (e) {
+            setCardStatus('harness2-toast', 'Accuracy error: ' + e.message, 'danger');
+          } finally {
+            btnAcc.disabled = false;
+          }
+        });
+      }
+
+      const btnDream = document.getElementById('btn-h2-dream');
+      if (btnDream) {
+        btnDream.addEventListener('click', async () => {
+          btnDream.disabled = true;
+          try {
+            const token = getControlToken();
+            const res = await fetch('/api/rl/dream-rsi-benchmark', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token,
+                'X-KillSwitch-Token': token
+              },
+              body: JSON.stringify({})
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.message || res.statusText);
+            setCardStatus('harness2-toast', 'Dream-RSI 4-Baseline CI95 > 0 verified across ' + data.num_seeds + ' seeds!', 'ok');
+          } catch (e) {
+            setCardStatus('harness2-toast', 'Dream-RSI error: ' + e.message, 'danger');
+          } finally {
+            btnDream.disabled = false;
+          }
+        });
+      }
+
+      refreshHarness2();
+    })();
     setInterval(() => refreshAll(false), 5000);
   </script>
 </body>

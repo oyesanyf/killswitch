@@ -1110,15 +1110,7 @@ impl ConfidenceInterval95 {
         let var = samples.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / ((n - 1) as f64);
         let std_dev = var.sqrt();
         // Student's t critical value for 95% two-tailed CI (df >= 19 -> ~2.093, general approximation)
-        let t_crit = if n <= 5 {
-            2.776
-        } else if n <= 10 {
-            2.262
-        } else if n <= 20 {
-            2.093
-        } else {
-            1.960
-        };
+        let t_crit = crate::rl_stats::student_t_critical_95(n.saturating_sub(1));
         let half_width_95 = t_crit * (std_dev / (n as f64).sqrt());
         Self {
             mean,

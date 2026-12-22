@@ -18,6 +18,7 @@ pub mod byzantine;
 pub mod conformal;
 pub mod consensus;
 pub mod edr_bench;
+pub mod epistemic_gate;
 pub mod immunity;
 pub mod inventory;
 pub mod rea;
@@ -43,6 +44,11 @@ pub use edr_bench::{
     load_all_bench_tasks, resolve_fixture_path, BenchmarkReport, BenignBaselineAssertion,
     EdrBenchHarness, EdrBenchTask, ExpectedVerdict, GateIterationTrace, HarnessBounds, TargetArch,
     TelemetryContext, ThreatAssertion, MAX_RULE_SOURCE_BYTES,
+};
+pub use epistemic_gate::{
+    derive_epistemic_state, evaluate_suite_a_false_claims, evaluate_suite_b_patched_regressions,
+    AccuracyGateInputItem, AccuracyGateRecord, AccuracyGateSummary, AdjudicationAccuracyGate,
+    DifferentialSecurityParserOracle, PatchDeltaOutcome, PatchDeltaReproducer, ReproducibilityGate,
 };
 pub use immunity::{
     get_process_ancestry_chain, inspect_process_lineage, LineageImmunityVerdict, MAX_ANCESTRY_DEPTH,

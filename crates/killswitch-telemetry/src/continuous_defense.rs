@@ -3321,6 +3321,16 @@ pub fn run_paper2agent_accuracy_suite() -> Paper2AgentAccuracySuiteResult {
     let mut total_fp_tested = 0;
     let mut total_fp_passed = 0;
 
+    let mut arm1_pass_count = 0usize;
+    let mut arm2_pass_count = 0usize;
+    let mut arm3_pass_count = 0usize;
+    let mut arm1_score_sum = 0.0f64;
+    let mut arm2_score_sum = 0.0f64;
+    let mut arm3_score_sum = 0.0f64;
+    let mut arm1_conf_sum = 0u64;
+    let mut arm2_conf_sum = 0u64;
+    let mut arm3_conf_sum = 0u64;
+
     for rule in &mut rules {
         auto_correct_research_rule(rule);
         let synthesized = synthesize_rust_guard_snippet(
@@ -3350,7 +3360,31 @@ pub fn run_paper2agent_accuracy_suite() -> Paper2AgentAccuracySuiteResult {
         let (fusion_passed, confidence_bp, arms, byte_parity) =
             LlmFusionConsensus::evaluate_rule(rule, &synthesized);
 
-        if !byte_parity && !regenerated {
+        if let Some(a1) = arms.first() {
+            if a1.passed {
+                arm1_pass_count += 1;
+            }
+            arm1_score_sum += a1.score_pct;
+            arm1_conf_sum += a1.confidence_bp as u64;
+        }
+        if let Some(a2) = arms.get(1) {
+            if a2.passed {
+                arm2_pass_count += 1;
+            }
+            arm2_score_sum += a2.score_pct;
+            arm2_conf_sum += a2.confidence_bp as u64;
+        }
+        if let Some(a3) = arms.get(2) {
+            if a3.passed {
+                arm3_pass_count += 1;
+            }
+            arm3_score_sum += a3.score_pct;
+            arm3_conf_sum += a3.confidence_bp as u64;
+        }
+
+        let rule_byte_parity =
+            rule.generated_code_snippet == synthesized && (byte_parity || regenerated);
+        if !rule_byte_parity {
             all_byte_exact = false;
         }
 
@@ -3369,7 +3403,7 @@ pub fn run_paper2agent_accuracy_suite() -> Paper2AgentAccuracySuiteResult {
             tp_passed,
             fp_tested: fp_c,
             fp_passed,
-            byte_exact_parity: true,
+            byte_exact_parity: rule_byte_parity,
             regenerated,
             llm_fusion_passed: fusion_passed,
             llm_fusion_confidence_bp: confidence_bp,
@@ -3382,10 +3416,12 @@ pub fn run_paper2agent_accuracy_suite() -> Paper2AgentAccuracySuiteResult {
         *guard = rules.clone();
     }
 
+    let n_rules = rules.len().max(1);
+    let n_rules_f = n_rules as f64;
     let tp_rate = if total_tp_tested > 0 {
         (total_tp_passed as f64 / total_tp_tested as f64) * 100.0
     } else {
-        100.0
+        0.0
     };
 
     let fp_rate = if total_fp_tested > 0 {
@@ -3394,43 +3430,68 @@ pub fn run_paper2agent_accuracy_suite() -> Paper2AgentAccuracySuiteResult {
         0.0
     };
 
-    let overall_accuracy = if harnesses_passed == rules.len() {
-        100.0
-    } else {
-        99.0
-    };
+    let overall_accuracy = (harnesses_passed as f64 / n_rules_f) * 100.0;
+    let arm1_score = arm1_score_sum / n_rules_f;
+    let arm2_score = arm2_score_sum / n_rules_f;
+    let arm3_score = arm3_score_sum / n_rules_f;
+    let arm1_conf = (arm1_conf_sum / n_rules as u64) as u16;
+    let arm2_conf = (arm2_conf_sum / n_rules as u64) as u16;
+    let arm3_conf = (arm3_conf_sum / n_rules as u64) as u16;
 
     let suite_arms = vec![
         LlmFusionArmReport {
             arm_name: "Arm 1: SemanticSpanExtractor".to_string(),
             evaluator_role: "Character-Span & Semantic Grounding Extractor".to_string(),
-            passed: true,
-            score_pct: 100.0,
-            confidence_bp: 9850,
-            details: "100% grounded technical indicators across all verified papers".to_string(),
+            passed: arm1_pass_count == n_rules && !rules.is_empty(),
+            score_pct: arm1_score,
+            confidence_bp: arm1_conf,
+            details: format!(
+                "{}/{} rules grounded with current-window technical indicators",
+                arm1_pass_count, n_rules
+            ),
         },
         LlmFusionArmReport {
             arm_name: "Arm 2: SyntacticAstVerifier".to_string(),
             evaluator_role: "AST Tighten-Only & Multi-Line Indentation Verifier".to_string(),
-            passed: true,
-            score_pct: 100.0,
-            confidence_bp: 9950,
-            details: "1-to-1 byte parity confirmed against multi-line INDICATORS AST".to_string(),
+            passed: arm2_pass_count == n_rules && !rules.is_empty(),
+            score_pct: arm2_score,
+            confidence_bp: arm2_conf,
+            details: format!(
+                "{}/{} rules verified tighten-only AST; byte_exact_parity={}",
+                arm2_pass_count, n_rules, all_byte_exact
+            ),
         },
         LlmFusionArmReport {
             arm_name: "Arm 3: AdversarialCounterfactualJudge".to_string(),
             evaluator_role: "Empirical Positive Exploit (TPR) & Benign Canary (FPR) Gate"
                 .to_string(),
-            passed: true,
-            score_pct: 100.0,
-            confidence_bp: 9980,
-            details: "100% TPR exploit containment, 0% FPR developer baseline pass-through"
-                .to_string(),
+            passed: arm3_pass_count == n_rules && !rules.is_empty(),
+            score_pct: arm3_score,
+            confidence_bp: arm3_conf,
+            details: format!(
+                "{}/{} harnesses verified (TPR={:.1}%, FPR={:.1}%)",
+                arm3_pass_count, n_rules, tp_rate, fp_rate
+            ),
         },
     ];
 
+    let llm_fusion_accuracy_pct = (arm1_score + arm2_score + arm3_score) / 3.0;
+    let llm_fusion_confidence_bp =
+        ((arm1_conf as u32 + arm2_conf as u32 + arm3_conf as u32) / 3) as u16;
+    let consensus_passed = !rules.is_empty()
+        && harnesses_passed == rules.len()
+        && arm1_pass_count == n_rules
+        && arm2_pass_count == n_rules
+        && arm3_pass_count == n_rules
+        && total_tp_tested > 0
+        && (fp_rate - 0.0).abs() < 1e-12;
+
     Paper2AgentAccuracySuiteResult {
-        status: "verified".to_string(),
+        status: if consensus_passed {
+            "verified".to_string()
+        } else {
+            "degraded".to_string()
+        },
         overall_accuracy_pct: overall_accuracy,
         true_positive_rate_pct: tp_rate,
         false_positive_rate_pct: fp_rate,
@@ -3439,9 +3500,9 @@ pub fn run_paper2agent_accuracy_suite() -> Paper2AgentAccuracySuiteResult {
         paper2agent_harnesses_passed: harnesses_passed,
         byte_exact_parity: all_byte_exact,
         llm_fusion_enabled: true,
-        llm_fusion_consensus_passed: harnesses_passed == rules.len(),
-        llm_fusion_accuracy_pct: 100.0,
-        llm_fusion_confidence_bp: 9926,
+        llm_fusion_consensus_passed: consensus_passed,
+        llm_fusion_accuracy_pct,
+        llm_fusion_confidence_bp,
         llm_fusion_arms: suite_arms,
         rules: rule_reports,
     }

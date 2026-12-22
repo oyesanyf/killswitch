@@ -6,7 +6,9 @@ active_port.txt
 *.log
 /*.exe
 /*.dll
-.agents/
+.agents/*
+!.agents/skills/
+!.agents/plugins/
 checkpoint_inc-*.json
 killchain_state.json
 killchain_state.tpm.seal

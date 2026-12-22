@@ -1,0 +1,6 @@
+{
+  "name": "killswitch-core",
+  "version": "1.0.0",
+  "description": "KillSwitch containment, Harness2 rule synthesis, epistemic verification, and Siquery threat hunting plugin.",
+  "skills": "../../../.agents/skills"
+}

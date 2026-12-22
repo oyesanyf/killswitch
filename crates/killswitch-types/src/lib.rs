@@ -5,13 +5,30 @@
 //! and stateful LangGraph execution traces for the KillSwitch security workspace.
 
 pub mod adjudication;
+pub mod epistemic;
 pub mod errors;
 pub mod graph;
+pub mod harness;
 pub mod identity;
 pub mod octopus;
 pub mod protocol;
 pub mod status;
 pub mod telemetry;
+
+// Re-export epistemic & accuracy gate types
+pub use epistemic::{
+    AccuracyTier, AdjudicatedDecisionEnvelope, CommandPathOracleInput, CommandPathOraclePort,
+    CommandPathOracleVerdict, ConfusionMatrix, EpistemicState, GateProfile, OracleKind,
+    ReproducibilityProof, StatusJustification,
+};
+
+// Re-export Harness² shared DTOs & acyclic ports
+pub use harness::{
+    ArtifactComponentKind, ArtifactTree, BlindSelectionOutcome, BlindTieBreakerPort,
+    CandidateArtifact, CandidateProposerPort, DeterministicProbeVerdict, HarnessMode,
+    HarnessRunSummary, HarnessSurfaceSpec, PoolPolicy, ProbeEvaluatorPort, RunView, SecurityDomain,
+    StageResult,
+};
 
 // Re-export error types
 pub use errors::{KillSwitchError, KillSwitchResult, Result};

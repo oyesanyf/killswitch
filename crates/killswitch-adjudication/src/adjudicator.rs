@@ -321,6 +321,37 @@ impl ZeroFalsePositiveAdjudicator {
             harness.evaluate_candidate_rule(task, candidate_rule)
         }
     }
+
+    /// Runs `adjudicate_threat_candidate` and wraps the outcome in `AdjudicatedDecisionEnvelope`
+    /// carrying a fail-closed `EpistemicState` and `StatusJustification`.
+    pub async fn adjudicate_with_epistemic_gate(
+        &self,
+        candidate: &ThreatCandidate,
+        context: Option<&AdjudicationContext>,
+        repro: Option<killswitch_types::epistemic::ReproducibilityProof>,
+    ) -> killswitch_types::epistemic::AdjudicatedDecisionEnvelope {
+        let result = self.adjudicate_threat_candidate(candidate, context).await;
+        let mut independent_oracles = Vec::new();
+        if context.and_then(|c| c.lineage_evidence.as_ref()).is_some() {
+            independent_oracles
+                .push(killswitch_types::epistemic::OracleKind::IndependentLineageDlp);
+        }
+        if context.and_then(|c| c.security_event.as_ref()).is_some() {
+            independent_oracles
+                .push(killswitch_types::epistemic::OracleKind::IndependentDeterministicOs);
+        }
+        if result.is_vetoed() {
+            independent_oracles
+                .push(killswitch_types::epistemic::OracleKind::IndependentCryptoTrust);
+        }
+        let epistemic = crate::epistemic_gate::derive_epistemic_state(
+            &result,
+            &independent_oracles,
+            &[],
+            repro,
+        );
+        killswitch_types::epistemic::AdjudicatedDecisionEnvelope { result, epistemic }
+    }
 }
 
 #[cfg(test)]

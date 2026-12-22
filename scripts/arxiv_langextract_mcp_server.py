@@ -40,10 +40,13 @@ except ImportError:
 from arxiv_langextract_feed import (
     BREAKOUT_SIGNATURES,
     CODEBASE_IMPLEMENTED_PAPERS,
+    CODEBASE_IMPLEMENTED_PAPERS_BY_REPO,
     DEFENSE_COUNTERMEASURE_SIGNATURES,
+    HARNESS2_ADAPTATION_STATUS,
     LOCAL_CONTAINMENT_MAPPINGS,
     MATH_FORMULATION_SIGNATURES,
     RIGOR_KEYWORDS,
+    _resolve_killswitch_active_port,
     audit_defense_coverage_multi_target,
     compute_article_rank,
     extract_grounded_breakouts,
@@ -107,8 +110,11 @@ async def langextract_status() -> str:
             "mathematical_formulation",
             "defense_countermeasure",
         ],
-        "codebase_implemented_papers": CODEBASE_IMPLEMENTED_PAPERS,
-        "supported_target_systems": ["all", "oshoosiclaw", "killswitch", "octopus"],
+        "codebase_implemented_papers": CODEBASE_IMPLEMENTED_PAPERS_BY_REPO["killswitch"],
+        "codebase_implemented_papers_by_repo": CODEBASE_IMPLEMENTED_PAPERS_BY_REPO,
+        "harness2_adaptation_status": HARNESS2_ADAPTATION_STATUS,
+        "killswitch_control_port": _resolve_killswitch_active_port(),
+        "supported_target_systems": ["all", "killswitch", "oshoosiclaw", "octopus"],
     }, indent=2)
 
 
@@ -214,14 +220,15 @@ async def extract_and_ground_article(
 async def ingest_ranked_articles_to_killswitch(
     query_or_arxiv_id: str = "2603.02277",
     top_k: int = 3,
-    server_url: str = "http://127.0.0.1:3030",
+    server_url: str = "",
 ) -> str:
     """
     Search and rank arXiv articles (or fetch a specific arXiv ID), synthesize production Rust
-    defense code and Cedar policies, and submit them to OshoosiClaw/KillSwitch (with automatic
-    local Paper2Code codebase synthesis & verification fallback when the HTTP daemon is offline).
+    defense code and Cedar policies, and submit them to KillSwitch (with automatic local
+    Paper2Code codebase synthesis & verification fallback when the HTTP daemon is offline).
     """
     try:
+        resolved_server_url = server_url.strip() or f"http://127.0.0.1:{_resolve_killswitch_active_port()}"
         q = query_or_arxiv_id.strip()
         clean_q = normalize_arxiv_id(q)
         is_id = len(clean_q) <= 15 and "." in clean_q and " " not in clean_q and clean_q.replace(".", "").isdigit()
@@ -258,7 +265,7 @@ async def ingest_ranked_articles_to_killswitch(
         for item in selected:
             all_extractions.extend(item["extractions"])
 
-        ingest_resp = ingest_into_killswitch(all_extractions, server_url=server_url)
+        ingest_resp = ingest_into_killswitch(all_extractions, server_url=resolved_server_url)
 
         return json.dumps({
             "selected_top_articles": [
@@ -369,7 +376,8 @@ async def extract_grounded_breakout_vectors(
         code_bundle = synthesize_production_rust_and_cedar(paper, extractions)
 
         if not output_html_path.strip():
-            target_dir = Path("D:/harfile/OshoosiClaw/target")
+            repo_root = Path(__file__).resolve().parent.parent
+            target_dir = repo_root / "target" / "langextract_reports"
             target_dir.mkdir(parents=True, exist_ok=True)
             output_html_path = str(target_dir / f"langextract_audit_{clean_id}.html")
 
@@ -414,8 +422,8 @@ async def audit_defense_coverage(
     targets: Optional[List[str]] = None,
 ) -> str:
     """
-    Submits grounded extractions from an arXiv paper to active daemons (OshoosiClaw on :3030,
-    KillSwitch on :3031) or performs deterministic local verification against the 7-Ring Continuous
+    Submits grounded extractions from an arXiv paper to active daemons (KillSwitch on :3030,
+    or resolved via active_port.txt, and OshoosiClaw on :3031) or performs deterministic local verification against the 7-Ring Continuous
     Reference Monitor, returning a live-probe verification, codebase enhancement gap analysis,
     and printable production Rust & Cedar code bundle.
     """

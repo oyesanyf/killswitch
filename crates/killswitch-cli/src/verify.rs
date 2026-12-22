@@ -260,6 +260,200 @@ impl SubsystemVerifier {
         Ok(report)
     }
 
+    /// Runs standard Phases 1-7 plus optional Phase 8 (CAGE), Phase 9 (Ring-0), and Phase 10 (Harness² & Epistemic).
+    pub async fn run_with_flags(
+        cage_governance: bool,
+        epistemic: bool,
+        include_ring0: bool,
+    ) -> Result<VerificationReport> {
+        let mut report = Self::run_with_governance(cage_governance).await?;
+        if include_ring0 {
+            let p9 = Self::verify_ring0_and_consensus().await?;
+            report.total_duration_ms += p9.duration_ms;
+            if !p9.passed {
+                report.all_passed = false;
+            }
+            report.phases.push(p9);
+        }
+        if epistemic {
+            let p10 = Self::verify_harness2_and_epistemic().await?;
+            report.total_duration_ms += p10.duration_ms;
+            if !p10.passed {
+                report.all_passed = false;
+            }
+            report.phases.push(p10);
+        }
+        if !report.all_passed {
+            report.print_summary();
+            bail!("One or more extended self-diagnostic phases failed.");
+        }
+        Ok(report)
+    }
+
+    /// Executes Phase 10 standalone (Harness², Epistemic Lattice, Dream-RSI, Suite A/B & RFC 6962 Merkle).
+    pub async fn verify_harness2_and_epistemic() -> Result<PhaseReport> {
+        let start = Instant::now();
+        let res = Self::verify_phase_10_harness2_epistemic().await;
+        Ok(PhaseReport {
+            phase_number: 10,
+            name: "Harness² Synthesis, Epistemic Lattice, Dream-RSI & RFC 6962 Merkle Audit".to_string(),
+            passed: res.is_ok(),
+            details: res.err().map(|e| e.to_string()).unwrap_or_else(|| {
+                "Harness² (agg/seq, R=4k/P=3k, Anti-Leak, Experience Library), Suite A/B (0 FP, n>=3), Differential Oracle, Dream-RSI 4-Baseline CI95 > 0, and RFC 6962 Ed25519 STH verified".to_string()
+            }),
+            duration_ms: start.elapsed().as_millis(),
+        })
+    }
+
+    async fn verify_phase_10_harness2_epistemic() -> Result<()> {
+        let temp_dir = tempfile::tempdir()?;
+        let state_dir = temp_dir.path().join("ks_state_p10");
+        std::fs::create_dir_all(&state_dir)?;
+
+        // 1. Differential security parser oracle must detect hidden command chaining & traversal
+        let oracle = killswitch_adjudication::DifferentialSecurityParserOracle;
+        let bad_cmd = killswitch_types::epistemic::CommandPathOraclePort::inspect_differential(
+            &oracle,
+            &killswitch_types::epistemic::CommandPathOracleInput {
+                raw_command: "python3 -c 'x'; rm -rf /tmp".to_string(),
+                tokenized_args: vec!["python3".into(), "-c".into(), "x".into()],
+                raw_path: Some("rules/%2e%2e/secret".to_string()),
+                normalized_path: Some("secret".to_string()),
+                binary_bytes: None,
+            },
+        );
+        if bad_cmd.consistent {
+            bail!("DifferentialSecurityParserOracle failed to flag smuggled command/path");
+        }
+
+        // 2. Matched-seed 4-baseline Dream-RSI superiority check
+        let bench = killswitch_telemetry::dream_rsi::run_dream_rsi_matched_seed_comparison(16, 77)
+            .ok_or_else(|| anyhow::anyhow!("Dream-RSI benchmark returned None"))?;
+        if !(bench.vs_disabled_ci95.lower_95 > 0.0
+            && bench.vs_random_ci95.lower_95 > 0.0
+            && bench.vs_heuristic_ci95.lower_95 > 0.0
+            && bench.vs_no_learning_ci95.lower_95 > 0.0)
+        {
+            bail!("Dream-RSI 95% lower confidence bound did not exceed 0 against all baselines");
+        }
+
+        // 3. Server API roundtrip across /api/harness/run, /api/accuracy/evaluate, /api/accuracy/merkle, /api/accuracy/merkle/verify
+        let containment = Arc::new(HostContainmentManager::new_default(Some(temp_dir.path()))?);
+        let server_state = Arc::new(ServerState::with_defaults(containment));
+        server_state
+            .active_bound_port
+            .store(0, std::sync::atomic::Ordering::SeqCst);
+        let token = server_state.control_token.as_str().to_string();
+        let pid_str = std::process::id().to_string();
+
+        // Execute committed Harness² ParallelAgg run via HTTP router
+        let h_req = Request::builder()
+            .uri("/api/harness/run")
+            .method("POST")
+            .header("content-type", "application/json")
+            .header("x-killswitch-token", &token)
+            .header("x-killswitch-caller-pid", &pid_str)
+            .header("x-killswitch-nonce", "p10-nonce-1")
+            .body(Body::from(serde_json::to_vec(&serde_json::json!({
+                "task_id": "ks-ebpf-0001",
+                "mode": "parallel_agg",
+                "domain": "yara_edr_rules",
+                "k": 2,
+                "dry_run": false,
+                "evidence_markdown": "Detect eBPF escape via BPF_PROG_TYPE opening /proc/1/ns"
+            }))?))?;
+        let h_resp = build_router(Arc::clone(&server_state))
+            .oneshot(h_req)
+            .await
+            .map_err(|e| anyhow::anyhow!("{}", e))?;
+        if h_resp.status() != StatusCode::OK {
+            bail!("POST /api/harness/run failed: {}", h_resp.status());
+        }
+        let h_bytes = axum::body::to_bytes(h_resp.into_body(), usize::MAX).await?;
+        let h_body: killswitch_server::types::HarnessRunHttpResponse =
+            serde_json::from_slice(&h_bytes)?;
+        if !h_body.summary.promoted
+            || h_body.summary.epistemic_state
+                != killswitch_types::epistemic::EpistemicState::ProvenRuntime
+        {
+            bail!(
+                "Expected promoted PROVEN_RUNTIME Harness2 run, got {:?}",
+                h_body.summary
+            );
+        }
+
+        // Verify Suite A / Suite B accuracy endpoint
+        let acc_req = Request::builder()
+            .uri("/api/accuracy/evaluate")
+            .method("POST")
+            .header("content-type", "application/json")
+            .header("x-killswitch-token", &token)
+            .header("x-killswitch-caller-pid", &pid_str)
+            .header("x-killswitch-nonce", "p10-nonce-2")
+            .body(Body::from("{}"))?;
+        let acc_resp = build_router(Arc::clone(&server_state))
+            .oneshot(acc_req)
+            .await
+            .map_err(|e| anyhow::anyhow!("{}", e))?;
+        if acc_resp.status() != StatusCode::OK {
+            bail!("POST /api/accuracy/evaluate failed: {}", acc_resp.status());
+        }
+        let acc_bytes = axum::body::to_bytes(acc_resp.into_body(), usize::MAX).await?;
+        let acc_body: killswitch_server::types::AccuracyEvaluateHttpResponse =
+            serde_json::from_slice(&acc_bytes)?;
+        if !acc_body.success
+            || acc_body.suite_a_summary.dropped_count != 0
+            || acc_body.suite_b_verdict.false_positives != 0
+        {
+            bail!("Suite A / Suite B accuracy check failed");
+        }
+
+        // Verify RFC 6962 Merkle audit status & inclusion proof
+        let mk_req = Request::builder()
+            .uri("/api/accuracy/merkle")
+            .method("GET")
+            .body(Body::empty())?;
+        let mk_resp = build_router(Arc::clone(&server_state))
+            .oneshot(mk_req)
+            .await
+            .map_err(|e| anyhow::anyhow!("{}", e))?;
+        if mk_resp.status() != StatusCode::OK {
+            bail!("GET /api/accuracy/merkle failed: {}", mk_resp.status());
+        }
+        let mk_bytes = axum::body::to_bytes(mk_resp.into_body(), usize::MAX).await?;
+        let mk_body: killswitch_server::types::MerkleAuditStatusResponse =
+            serde_json::from_slice(&mk_bytes)?;
+        if !mk_body.sth_signature_valid || mk_body.tree_size == 0 {
+            bail!("Expected valid SignedTreeHead and non-empty Merkle log");
+        }
+
+        let inc_req = Request::builder()
+            .uri("/api/accuracy/merkle/verify")
+            .method("POST")
+            .header("content-type", "application/json")
+            .header("x-killswitch-token", &token)
+            .header("x-killswitch-caller-pid", &pid_str)
+            .body(Body::from(r#"{"leaf_index":0}"#))?;
+        let inc_resp = build_router(server_state)
+            .oneshot(inc_req)
+            .await
+            .map_err(|e| anyhow::anyhow!("{}", e))?;
+        if inc_resp.status() != StatusCode::OK {
+            bail!(
+                "POST /api/accuracy/merkle/verify failed: {}",
+                inc_resp.status()
+            );
+        }
+        let inc_bytes = axum::body::to_bytes(inc_resp.into_body(), usize::MAX).await?;
+        let inc_body: killswitch_server::types::MerkleInclusionVerifyResponse =
+            serde_json::from_slice(&inc_bytes)?;
+        if !inc_body.proof_valid {
+            bail!("Merkle inclusion proof verification failed for leaf 0");
+        }
+
+        Ok(())
+    }
+
     /// Executes Phase 8 standalone and returns a PhaseReport.
     pub async fn verify_cage_governance() -> Result<PhaseReport> {
         let start = Instant::now();

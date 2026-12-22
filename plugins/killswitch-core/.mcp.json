@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "arxiv-langextract": {
+      "command": "python",
+      "args": [
+        "scripts/arxiv_langextract_mcp_server.py"
+      ]
+    }
+  }
+}

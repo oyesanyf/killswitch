@@ -13,6 +13,8 @@
 pub mod checkpointer;
 pub mod engine;
 pub mod graph;
+pub mod harness_engine;
+pub mod harness_proposer;
 pub mod lineage_trigger;
 pub mod nodes;
 pub mod ollama;
@@ -22,6 +24,11 @@ pub mod state;
 pub use checkpointer::DurableFileCheckpointer;
 pub use engine::{evaluate_cage_guard, KillSwitchOrchestrator, OrchestratorConfig};
 pub use graph::{CompiledStateGraph, LifecycleNode, RoutingFn, StateGraphBuilder};
+pub use harness_engine::{
+    save_harness_experience_atomic, EdrBenchProbeExecutor, RecursiveHarnessEngine,
+    RecursiveHarnessOutcome, RecursiveHarnessRequest,
+};
+pub use harness_proposer::{ArxivRatchetProposer, DeterministicAstProposer, OllamaLocalProposer};
 pub use lineage_trigger::LineageTriggerEvaluator;
 pub use ollama::{OllamaReasoningEngine, OllamaReasoningResult};
 pub use state::{LifecycleStage, StepTransition};

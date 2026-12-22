@@ -1117,3 +1117,122 @@ pub struct AgentSonarImportRequest {
     #[serde(default)]
     pub caller_pid: Option<u32>,
 }
+
+// =============================================================================
+// Harness², Epistemic Accuracy Gate, Dream-RSI & RFC 6962 Merkle Audit DTOs
+// =============================================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HarnessRunHttpRequest {
+    #[serde(default)]
+    pub task_id: Option<String>,
+    #[serde(default)]
+    pub mode: Option<killswitch_types::harness::HarnessMode>,
+    #[serde(default)]
+    pub domain: Option<killswitch_types::harness::SecurityDomain>,
+    #[serde(default)]
+    pub k: Option<u32>,
+    #[serde(default)]
+    pub evidence_markdown: Option<String>,
+    #[serde(default)]
+    pub base_tree: Option<killswitch_types::harness::ArtifactTree>,
+    #[serde(default)]
+    pub ollama_endpoint: Option<String>,
+    #[serde(default)]
+    pub dry_run: Option<bool>,
+    #[serde(default)]
+    pub token: Option<String>,
+    #[serde(default)]
+    pub caller_pid: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HarnessRunHttpResponse {
+    pub success: bool,
+    pub dry_run: bool,
+    pub summary: killswitch_types::harness::HarnessRunSummary,
+    pub selection: killswitch_types::harness::BlindSelectionOutcome,
+    pub budget: killswitch_telemetry::harness_budget::BudgetSnapshot,
+    pub retrieved_experience_ids: Vec<String>,
+    pub merkle_root_hex: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HarnessStatusResponse {
+    pub total_runs: usize,
+    pub recent_runs: Vec<killswitch_types::harness::HarnessRunSummary>,
+    pub experience_partition_counts: std::collections::BTreeMap<String, usize>,
+    pub merkle_tree_size: usize,
+    pub merkle_root_hex: String,
+    pub dream_generation: u64,
+    pub dream_promoted_updates: u64,
+    pub dream_best_val_reward: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct HarnessExperienceQuery {
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(default)]
+    pub domain: Option<String>,
+    #[serde(default)]
+    pub query: Option<String>,
+    #[serde(default)]
+    pub top_k: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AccuracyEvaluateHttpRequest {
+    #[serde(default)]
+    pub profile: Option<killswitch_types::epistemic::GateProfile>,
+    #[serde(default)]
+    pub command_line: Option<String>,
+    #[serde(default)]
+    pub tokenized_args: Option<Vec<String>>,
+    #[serde(default)]
+    pub raw_path: Option<String>,
+    #[serde(default)]
+    pub normalized_path: Option<String>,
+    #[serde(default)]
+    pub include_suites: Option<bool>,
+    #[serde(default)]
+    pub token: Option<String>,
+    #[serde(default)]
+    pub caller_pid: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AccuracyEvaluateHttpResponse {
+    pub success: bool,
+    pub suite_a_summary: killswitch_adjudication::epistemic_gate::AccuracyGateSummary,
+    pub suite_b_verdict: killswitch_types::harness::DeterministicProbeVerdict,
+    pub differential_oracle: Option<killswitch_types::epistemic::CommandPathOracleVerdict>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MerkleAuditStatusResponse {
+    pub tree_size: usize,
+    pub sha256_merkle_root_hex: String,
+    pub blake3_root_commitment: String,
+    pub signed_tree_head: killswitch_core::merkle::SignedTreeHead,
+    pub sth_signature_valid: bool,
+    pub containment_leaves_count: usize,
+    pub trajectory_leaves_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MerkleInclusionVerifyRequest {
+    pub leaf_index: usize,
+    #[serde(default)]
+    pub token: Option<String>,
+    #[serde(default)]
+    pub caller_pid: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MerkleInclusionVerifyResponse {
+    pub leaf_index: usize,
+    pub tree_size: usize,
+    pub proof_valid: bool,
+    pub proof: Option<killswitch_core::merkle::InclusionProof>,
+}

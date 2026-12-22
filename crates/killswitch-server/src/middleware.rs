@@ -22,6 +22,11 @@ use std::time::Instant;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
+/// In-memory request extension inserted only after `control_plane_post_auth_middleware`
+/// verifies token, caller PID, and nonce replay against `ServerState`.
+#[derive(Debug, Clone, Copy)]
+pub struct ControlPlaneAuthVerified;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct BucketPolicy {
     pub capacity: f64,
@@ -108,6 +113,9 @@ impl Port3030RateLimiter {
     pub fn check_rate_limit(&self, client_key: &str, path: &str) -> Result<(), u64> {
         let (map, policy) = if path.contains("/edr-bench/evaluate")
             || path.contains("/rl/benchmark")
+            || path.contains("/rl/dream-rsi-benchmark")
+            || path.contains("/harness/run")
+            || path.contains("/accuracy/evaluate")
             || path.contains("/tpm/seal")
         {
             (&self.heavy_buckets, &self.heavy_policy)
@@ -292,7 +300,8 @@ pub async fn control_plane_post_auth_middleware(
         return err.into_response();
     }
 
-    let rebuilt = Request::from_parts(parts, Body::from(body_bytes));
+    let mut rebuilt = Request::from_parts(parts, Body::from(body_bytes));
+    rebuilt.extensions_mut().insert(ControlPlaneAuthVerified);
     next.run(rebuilt).await
 }
 
@@ -325,6 +334,7 @@ pub fn cors_layer_for_port(bound_port: u16) -> CorsLayer {
             HeaderName::from_static("x-killswitch-caller-pid"),
             HeaderName::from_static("x-killswitch-csrf"),
             HeaderName::from_static("x-killswitch-auth"),
+            HeaderName::from_static("x-killswitch-nonce"),
             HeaderName::from_static("x-cage-quarantine-assertion"),
             HeaderName::from_static("x-cage-quarantine-release"),
             HeaderName::from_static("x-cage-signer-kid"),

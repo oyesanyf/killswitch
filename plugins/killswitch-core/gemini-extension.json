@@ -1,0 +1,14 @@
+{
+  "name": "killswitch-core",
+  "version": "1.0.0",
+  "description": "KillSwitch EDR, AppContainer/Landlock/Seatbelt Containment, Harness2 Synthesis, and Epistemic Audit Extension.",
+  "contextFileName": "rules/AGENTS.md",
+  "mcpServers": {
+    "arxiv-langextract": {
+      "command": "python",
+      "args": [
+        "scripts/arxiv_langextract_mcp_server.py"
+      ]
+    }
+  }
+}

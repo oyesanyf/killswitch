@@ -481,6 +481,39 @@ pub fn build_router(state: Arc<ServerState>) -> Router {
             "/api/agentsonar/sample",
             post(handlers::post_agentsonar_sample),
         )
+        // 22. Recursive Harness², Epistemic Accuracy Gate, Dream-RSI & RFC 6962 Merkle Trail
+        .route(
+            "/api/harness/run",
+            post(crate::harness_handlers::post_harness_run),
+        )
+        .route(
+            "/api/harness/status",
+            get(crate::harness_handlers::get_harness_status),
+        )
+        .route(
+            "/api/harness/runs",
+            get(crate::harness_handlers::get_harness_runs),
+        )
+        .route(
+            "/api/harness/experience",
+            get(crate::harness_handlers::get_harness_experience),
+        )
+        .route(
+            "/api/accuracy/evaluate",
+            post(crate::harness_handlers::post_accuracy_evaluate),
+        )
+        .route(
+            "/api/accuracy/merkle",
+            get(crate::harness_handlers::get_accuracy_merkle),
+        )
+        .route(
+            "/api/accuracy/merkle/verify",
+            post(crate::harness_handlers::post_accuracy_verify_inclusion),
+        )
+        .route(
+            "/api/rl/dream-rsi-benchmark",
+            post(crate::harness_handlers::post_dream_rsi_benchmark),
+        )
         // Middleware Layers (applied bottom-up)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

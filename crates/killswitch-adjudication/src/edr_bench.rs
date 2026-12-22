@@ -573,6 +573,38 @@ impl EdrBenchHarness {
         Self
     }
 
+    /// Executes `n_trials.max(3)` independent evaluation passes and pairs the report with
+    /// a strict `ReproducibilityProof`.
+    pub fn evaluate_reproducible_trials(
+        &self,
+        task: &EdrBenchTask,
+        candidate_yara_rule: &str,
+        n_trials: u32,
+    ) -> Result<(
+        BenchmarkReport,
+        killswitch_types::epistemic::ReproducibilityProof,
+    )> {
+        let trials = n_trials.max(3);
+        let mut successes = 0u32;
+        let mut final_report = None;
+        for _ in 0..trials {
+            let report = self.evaluate_candidate_rule(task, candidate_yara_rule)?;
+            if report.compilation_succeeded
+                && report.fail_to_pass_succeeded
+                && report.pass_to_pass_succeeded
+                && report.false_positive_count == 0
+            {
+                successes += 1;
+            }
+            final_report = Some(report);
+        }
+        let report = final_report.ok_or_else(|| anyhow::anyhow!("Zero benchmark trials ran"))?;
+        Ok((
+            report,
+            killswitch_types::epistemic::ReproducibilityProof::new(trials, successes),
+        ))
+    }
+
     /// Evaluates a candidate rule against the SWE-bench two-gate harness:
     /// - **Gate 1 (`FAIL_TO_PASS`)**: Must detect all target threat assertions (`fail_to_pass`).
     /// - **Gate 2 (`PASS_TO_PASS`)**: Must trigger **0 false positives** across the benign corpus (`pass_to_pass`).

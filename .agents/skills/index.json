@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "schema": "agentskills.io/killswitch-v1",
+  "skill_count": 10,
+  "skills": [
+    {
+      "name": "arxiv-langextract",
+      "path": ".agents/skills/arxiv-langextract/SKILL.md",
+      "description": "Search arXiv for LLM breakout, container sandbox escape, and prompt injection research papers, rank articles on a 0-100 composite threat scale with novelty filtering, extract character-span source-grounded vectors using Google LangExtract, verify against KillSwitch containment, and generate interactive HTML visualizations. Activate for arXiv security discovery or research ingestion.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-core",
+        "crates/killswitch-telemetry",
+        "crates/killswitch-adjudication"
+      ]
+    },
+    {
+      "name": "killswitch-dream-rsi",
+      "path": ".agents/skills/killswitch-dream-rsi/SKILL.md",
+      "description": "Run and verify Dream-RSI Cross-Entropy optimization, ACE experience-handoff playbooks, R²-Flow/RSIPO skill shrinkage, UCB1 bandit scheduling, and airlocked `.art.jsonl` export. Activate for RL policy training, matched-seed benchmarks, or privacy-airlocked trajectory export.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-telemetry"
+      ]
+    },
+    {
+      "name": "killswitch-edr-triage",
+      "path": ".agents/skills/killswitch-edr-triage/SKILL.md",
+      "description": "Run KillSwitch's 5-layer Zero-False-Positive EDR adjudication triage (`ZeroFalsePositiveAdjudicator`), inspect containment status, and validate candidate alerts against Authenticode/Hash/REA/Multi-Voter consensus and epistemic corroboration. Activate for alert triage or containment suite inspection.",
+      "tier": "R",
+      "requires_dry_run": false,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-adjudication",
+        "crates/killswitch-cli"
+      ]
+    },
+    {
+      "name": "killswitch-epistemic-audit",
+      "path": ".agents/skills/killswitch-epistemic-audit/SKILL.md",
+      "description": "Audit KillSwitch verdicts and benchmarks through the 4-state `EpistemicState` lattice, lossless `AdjudicationAccuracyGate`, `DifferentialSecurityParserOracle`, and RFC 6962 `MerkleAuditLog`. Activate to verify epistemic proofs, differential parsing, or Merkle trails.",
+      "tier": "R",
+      "requires_dry_run": false,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-types",
+        "crates/killswitch-core",
+        "crates/killswitch-adjudication"
+      ]
+    },
+    {
+      "name": "killswitch-harness2-synthesize",
+      "path": ".agents/skills/killswitch-harness2-synthesize/SKILL.md",
+      "description": "Synthesize, probe, compose, and blindly select verified YARA/Cedar/Rust containment rules using KillSwitch's clean-room Harness² engine (`agg`/`seq`, `R=4k/P=3k` budget, 6-layer Anti-Leak Firewall, airgapped Experience Library). Activate for rule synthesis or Harness² runs.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-orchestrator",
+        "crates/killswitch-telemetry",
+        "crates/killswitch-adjudication"
+      ]
+    },
+    {
+      "name": "killswitch-isolation-verify",
+      "path": ".agents/skills/killswitch-isolation-verify/SKILL.md",
+      "description": "Verify OS-level KillSwitch process and network containment across Windows AppContainer/Job Objects/WFP, Linux Landlock+seccomp-bpf+cgroups v2+nftables, and macOS Seatbelt/PF without mocked fallbacks. Activate when testing sandboxes, SSRF guards, or isolation subsystems.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-core",
+        "crates/killswitch-telemetry",
+        "crates/killswitch-cli"
+      ]
+    },
+    {
+      "name": "killswitch-kernel-patcher",
+      "path": ".agents/skills/killswitch-kernel-patcher/SKILL.md",
+      "description": "Discover host OS kernel release and CPE 2.3 identifier, scan NVD API 2.0 and CISA KEV for kernel vulnerabilities, and orchestrate OS-native patching strictly after elevated dry-run review. Activate when scanning OS kernel CVEs/KEVs or orchestrating kernel updates.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-kernel-patcher",
+        "crates/killswitch-cli"
+      ]
+    },
+    {
+      "name": "killswitch-release-ship",
+      "path": ".agents/skills/killswitch-release-ship/SKILL.md",
+      "description": "Validate KillSwitch code formatting, Clippy, workspace tests, skill linting, Zero-Touch PATH MSI packaging, clean git root provenance, and solo-PR merge workflows. Activate when building release artifacts or shipping verified changes to GitHub.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-cli",
+        "crates/killswitch-server"
+      ]
+    },
+    {
+      "name": "killswitch-rule-ratchet",
+      "path": ".agents/skills/killswitch-rule-ratchet/SKILL.md",
+      "description": "Evaluate and monotonically hill-climb `# EVOLVE-BLOCK` detector rules and YARA candidates across Suite A (`false_promotion_rate == 0.0`) and Suite B (`n >= 3` `PatchDeltaReproducer`), blocking single-token mocks. Activate for AutoResearch detector optimization and rule validation.",
+      "tier": "M",
+      "requires_dry_run": true,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-adjudication",
+        "crates/killswitch-telemetry"
+      ]
+    },
+    {
+      "name": "killswitch-siquery-hunting",
+      "path": ".agents/skills/killswitch-siquery-hunting/SKILL.md",
+      "description": "Run read-only Siquery relational SQL queries over live KillSwitch host telemetry and OS state to investigate suspicious processes, sockets, DLP lineage events, and circumvention alerts. Activate when asked to hunt, query `processes`/`tcp_sockets`/`edr_threats`, or audit host state.",
+      "tier": "R",
+      "requires_dry_run": false,
+      "version": "1.0.0",
+      "target_crates": [
+        "crates/killswitch-telemetry",
+        "crates/killswitch-cli"
+      ]
+    }
+  ]
+}
