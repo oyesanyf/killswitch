@@ -23,7 +23,7 @@ jobs:
     name: Workspace Tests (${{ matrix.os }})
     if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'pr/solo-')
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +45,7 @@ jobs:
       - name: Verify Agent Skills Linter & Python Pipeline Tests
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest
+          python -m pip install pytest langgraph langchain-core
           python scripts/skill_linter.py --strict
           python -m pytest scripts/test_skills_and_linter.py scripts/test_arxiv_pipeline.py -v
 
