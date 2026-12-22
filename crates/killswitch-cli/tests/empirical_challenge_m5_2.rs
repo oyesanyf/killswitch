@@ -724,8 +724,16 @@ async fn test_adjudicator_veto_on_critical_system_pids() {
     );
 
     // Negative test: Untrusted threat candidate targeting an unknown binary must NOT be vetoed
+    let unused_pid = (900_000_000u32..900_000_100)
+        .find(|&p| {
+            matches!(
+                inspect_process_lineage(p, Some("untrusted_ransomware.exe")),
+                killswitch_adjudication::immunity::LineageImmunityVerdict::NotImmune
+            )
+        })
+        .unwrap_or(u32::MAX - 1);
     let candidate_malware = ThreatCandidate::new(
-        Some(8881),
+        Some(unused_pid),
         "untrusted_ransomware.exe",
         "threat_intel",
         "Mass file modification detected",
